@@ -55,7 +55,7 @@ async def async_setup_entry(
 class VacuulaNavigationModeSelect(VacuulaEntity, SelectEntity):
     """Select entity for choosing the robot's navigation mode."""
 
-    _attr_name = "Navigation mode"
+    _attr_translation_key = "navigation_mode"
     _attr_icon = "mdi:map-marker-path"
     _attr_entity_category = EntityCategory.CONFIG
 
@@ -91,7 +91,7 @@ class VacuulaNavigationModeSelect(VacuulaEntity, SelectEntity):
 class VacuulaCleaningCategorySelect(VacuulaEntity, SelectEntity):
     """Select entity for Gen3 cleaning category ('map' with No-Go lines vs 'house')."""
 
-    _attr_name = "Cleaning mode"
+    _attr_translation_key = "cleaning_mode"
     _attr_icon = "mdi:floor-plan"
     _attr_options = GEN3_CLEAN_CATEGORIES
     _attr_entity_category = EntityCategory.CONFIG
@@ -124,7 +124,7 @@ class VacuulaCleaningCategorySelect(VacuulaEntity, SelectEntity):
 class VacuulaTargetZoneSelect(VacuulaEntity, SelectEntity):
     """Select entity for choosing a target room zone (or 'all' for full map)."""
 
-    _attr_name = "Target zone"
+    _attr_translation_key = "target_zone"
     _attr_icon = "mdi:vector-polygon"
 
     def __init__(self, coordinator: VacuulaCoordinator, serial: str) -> None:
@@ -165,7 +165,7 @@ class VacuulaTargetZoneSelect(VacuulaEntity, SelectEntity):
 class VacuulaSelectedMapSelect(VacuulaEntity, SelectEntity):
     """Select entity for choosing the robot's active floor map."""
 
-    _attr_name = "Selected map"
+    _attr_translation_key = "selected_map"
     _attr_icon = "mdi:map"
     _attr_entity_category = EntityCategory.CONFIG
 

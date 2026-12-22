@@ -207,5 +207,34 @@
         }
       }
     }
+  },
+  "entity": {
+    "select": {
+      "navigation_mode": {
+        "name": "Navigation mode",
+        "state": {
+          "normal": "Normal",
+          "extra_care": "Extra Care",
+          "deep": "Deep",
+          "gentle": "Gentle"
+        }
+      },
+      "cleaning_mode": {
+        "name": "Cleaning mode",
+        "state": {
+          "house": "House",
+          "map": "Map (No-Go lines)"
+        }
+      },
+      "target_zone": {
+        "name": "Target zone",
+        "state": {
+          "all": "All zones"
+        }
+      },
+      "selected_map": {
+        "name": "Selected map"
+      }
+    }
   }
 }
