@@ -12,6 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 from custom_components.vacuula.api import (
     VacuulaApiClient,
     VacuulaApiError,
+    VacuulaCommandRejectedError,
     _seg,
 )
 from custom_components.vacuula.const import (
@@ -494,3 +495,61 @@ async def test_async_send_command_locking_and_concurrency() -> None:
         "start_c1",
         "end_c1",
     ]
+
+
+async def test_request_command_rejected_known_gen3_error() -> None:
+    """Test that Gen3 command_rejected HTTP 400 raises a clear VacuulaCommandRejectedError."""
+    session = MagicMock()
+    client = VacuulaApiClient("http://localhost:8085", session)
+
+    resp_mock = AsyncMock()
+    resp_mock.status = 400
+    resp_mock.text.return_value = (
+        '{"version":1,"result":"command_rejected","error":"nav_undocking_failed",'
+        '"alert":null,"state":4,"availableCommands":{"start":false}}'
+    )
+    session.request.return_value = AsyncContextManagerMock(resp_mock)
+
+    with pytest.raises(VacuulaCommandRejectedError) as exc_info:
+        await client._request("POST", "/api/robot/s1/command", json={"cmd": "startCleaning"})
+
+    err = exc_info.value
+    assert isinstance(err, VacuulaApiError)
+    assert isinstance(err, HomeAssistantError)
+    assert err.error_code == "nav_undocking_failed"
+    assert err.state == 4
+    assert "failed to leave its dock" in str(err)
+    assert "Clear the robot error" in str(err)
+
+
+async def test_request_command_rejected_unknown_error_and_server_json() -> None:
+    """Test fallback formatting for unknown Gen3 errors, JSON error payloads, and raw text."""
+    session = MagicMock()
+    client = VacuulaApiClient("http://localhost:8085", session)
+
+    # Unknown Gen3 error code
+    resp_mock = AsyncMock()
+    resp_mock.status = 400
+    resp_mock.text.return_value = (
+        '{"result":"command_rejected","error":"ui_error_some_new_code","state":2}'
+    )
+    session.request.return_value = AsyncContextManagerMock(resp_mock)
+
+    with pytest.raises(VacuulaCommandRejectedError) as exc_info:
+        await client._request("POST", "/api/robot/s1/command")
+    assert exc_info.value.error_code == "ui_error_some_new_code"
+    assert "some new code" in str(exc_info.value)
+
+    # Generic JSON {"error": "..."} payload
+    resp_mock.status = 404
+    resp_mock.text.return_value = '{"error":"Robot not connected"}'
+    with pytest.raises(VacuulaApiError, match="Robot not connected") as exc_generic:
+        await client._request("POST", "/api/robot/s1/command")
+    assert not isinstance(exc_generic.value, VacuulaCommandRejectedError)
+
+    # Plain non-JSON error body
+    resp_mock.status = 502
+    resp_mock.text.return_value = "Bad Gateway"
+    with pytest.raises(VacuulaApiError, match="HTTP 502.*Bad Gateway"):
+        await client._request("GET", "/api/robot/s1")
+

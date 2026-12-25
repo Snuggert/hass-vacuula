@@ -23,7 +23,81 @@ from .const import (
     ROBOT_TYPE_GEN3,
     ROBOT_TYPE_GEN4,
 )
-from .exceptions import VacuulaApiError, VacuulaConnectionError
+from .exceptions import (
+    VacuulaApiError,
+    VacuulaCommandRejectedError,
+    VacuulaConnectionError,
+)
+
+
+
+GEN3_ERROR_MESSAGES: dict[str, str] = {
+    "nav_undocking_failed": "Failed to leave the charging base",
+    "nav_docking_failed": "Failed to return to the charging base",
+    "nav_no_path": "No clear path found",
+    "nav_floorplan_not_created": "No floorplan map available",
+    "nav_robot_falling": "Drop sensor triggered",
+    "ui_error_brush_stuck": "Main brush is stuck",
+    "ui_error_brush_overload": "Main brush is overloaded",
+    "ui_error_bumper_stuck": "Bumper is stuck",
+    "ui_error_dust_bin_full": "Dust bin is full",
+    "ui_error_dust_bin_missing": "Dust bin is missing",
+    "ui_error_dust_bin_emptied": "Dust bin needs attention",
+    "ui_error_lwheel_stuck": "Left wheel is stuck",
+    "ui_error_rwheel_stuck": "Right wheel is stuck",
+    "ui_error_battery_low": "Battery is too low",
+    "ui_error_battery_critical": "Battery is critically low",
+    "ui_error_picked_up": "Robot was picked up",
+    "ui_error_navigation_falling": "Clear path / drop sensor error",
+    "ui_error_navigation_noprogress": "Robot is stuck and cannot make progress",
+}
+
+
+def _parse_api_error(status: int, url: str, text: str) -> VacuulaApiError:
+    """Convert an HTTP >= 400 response body into a readable VacuulaApiError."""
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        payload = None
+
+    if isinstance(payload, dict):
+        result = payload.get("result")
+        error_code = payload.get("error")
+        alert = payload.get("alert")
+        state = payload.get("state")
+
+        if result == "command_rejected" or (error_code and error_code != "ui_alert_invalid"):
+            reason = GEN3_ERROR_MESSAGES.get(str(error_code)) if error_code else None
+            if reason and error_code:
+                msg = f"Robot rejected command: {reason} ({error_code})."
+            elif error_code:
+                msg = f"Robot rejected command ({error_code})."
+            elif alert:
+                msg = f"Robot rejected command (alert: {alert})."
+            else:
+                msg = "Robot rejected command in its current state."
+
+            avail = payload.get("availableCommands")
+            locked = isinstance(avail, dict) and not any(avail.values())
+            if state == 4 or locked:
+                msg += " Clear any obstruction and press the physical button on the robot to reset the error."
+
+            return VacuulaCommandRejectedError(
+                msg,
+                error_code=str(error_code) if error_code else None,
+                alert=str(alert) if alert else None,
+                state=state if isinstance(state, int) else None,
+                response=payload,
+            )
+
+        detail = payload.get("detail") or payload.get("message")
+        if detail:
+            return VacuulaApiError(f"Vacuula server error (HTTP {status}): {detail}")
+
+    snippet = text.strip()
+    if len(snippet) > 300:
+        snippet = snippet[:300] + "..."
+    return VacuulaApiError(f"HTTP {status} from {url}: {snippet}")
 
 
 def _seg(value: Any) -> str:
@@ -429,7 +503,7 @@ class VacuulaApiClient:
             ) as resp:
                 if resp.status >= 400:
                     text = await resp.text()
-                    raise VacuulaApiError(f"HTTP {resp.status} from {url}: {text}")
+                    raise _parse_api_error(resp.status, url, text)
                 return await resp.json(content_type=None)
         except (aiohttp.ClientError, TimeoutError) as err:
             raise VacuulaConnectionError(
