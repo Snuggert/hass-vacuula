@@ -6,6 +6,7 @@ from .core.client import VacuulaApiClient, _seg
 from .core.exceptions import (
     VacuulaApiError,
     VacuulaAuthError,
+    VacuulaCommandRejectedError,
     VacuulaConnectionError,
 )
 
@@ -13,6 +14,7 @@ __all__ = [
     "VacuulaApiClient",
     "VacuulaApiError",
     "VacuulaAuthError",
+    "VacuulaCommandRejectedError",
     "VacuulaConnectionError",
     "_seg",
 ]

@@ -59,7 +59,12 @@ from .const import (
     SERVICE_REFRESH_MAPS,
 )
 from .controller import VacuulaController
-from .exceptions import VacuulaApiError, VacuulaAuthError, VacuulaConnectionError
+from .exceptions import (
+    VacuulaApiError,
+    VacuulaAuthError,
+    VacuulaCommandRejectedError,
+    VacuulaConnectionError,
+)
 from .map_renderer import compute_cropped_zones, get_crop_box, render_map_png
 from .models import (
     VacuulaRobotData,
@@ -125,6 +130,7 @@ __all__ = [
     "VacuulaApiClient",
     "VacuulaApiError",
     "VacuulaAuthError",
+    "VacuulaCommandRejectedError",
     "VacuulaConnectionError",
     "VacuulaController",
     "VacuulaRobotData",
